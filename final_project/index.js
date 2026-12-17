@@ -1,22 +1,41 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
-const session = require('express-session')
-const customer_routes = require('./router/auth_users.js').authenticated;
-const genl_routes = require('./router/general.js').general;
+const session = require('express-session');
+const { randomBytes } = require('crypto');
+
+const { authenticated, auth } = require('./router/auth_users');
+const { general } = require('./router/general');
 
 const app = express();
 
 app.use(express.json());
 
-app.use("/customer",session({secret:"fingerprint_customer",resave: true, saveUninitialized: true}))
+// Configure session authentication
+app.use('/customer', session({
 
-app.use("/customer/auth/*", function auth(req,res,next){
-//Write the authenication mechanism here
+    secret: randomBytes(32).toString('hex'),
+
+    resave: false,
+
+    saveUninitialized: false,
+
+    cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        maxAge: 3600000
+    }
+
+}));
+
+// Protect authenticated routes
+app.use('/customer/auth', auth);
+
+// Registered user routes
+app.use('/customer', authenticated);
+
+// General user routes
+app.use('/', general);
+
+// Start the server
+app.listen(5000, () => {
+    console.log('Server running at http://localhost:5000');
 });
- 
-const PORT =5000;
-
-app.use("/customer", customer_routes);
-app.use("/", genl_routes);
-
-app.listen(PORT,()=>console.log("Server is running"));
